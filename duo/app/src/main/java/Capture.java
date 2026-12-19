@@ -18,6 +18,7 @@ import java.util.function.Consumer;
 
 public class Capture extends AccessibilityService implements DisplayManager.DisplayListener {
     static Capture active;
+    private final ShotSound sound=new ShotSound();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WindowManager windows;
     private View handle;
@@ -39,6 +40,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
     @Override public void onDisplayRemoved(int id) { refresh(); }
     @Override public void onDestroy() {
         active = null;
+        sound.release();
         handler.removeCallbacksAndMessages(null);
         getSystemService(DisplayManager.class).unregisterDisplayListener(this);
         detach();
@@ -275,6 +277,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
     private void finish(String message,boolean saved) {
         busy=false;
         Log.i("Duo",message);
+        if (saved && active==this) sound.play(this);
         if (!saved) Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
     }
 }
