@@ -6,7 +6,7 @@
 
 ## 套壳素材
 
-机身来自 [Retroid Pocket Duo 官方产品页](https://www.goretroid.com/products/retroid-pocket-duo-handheld) 的 [黑色款产品图](https://cdn.shopify.com/s/files/1/0321/7516/1479/files/1_17b00164-1781-4feb-b4a0-f2c2b3c0e105.jpg?v=1789978631)。原图 2048×2048，保存于 drawable-nodpi。DuoFrame 在本地按上下屏各自的四角做透视映射，非标准屏幕比例自动留黑边，无网络请求。机身图归原权利人所有。
+DuoFrame 使用 Android Canvas 绘制黑色或灰色正面机身，输出 2880 × 3072 PNG。主屏与副屏按原比例居中显示。
 
 ## 构建
 

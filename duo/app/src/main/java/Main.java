@@ -50,17 +50,35 @@ public class Main extends Activity {
         }
         panel.addView(row);
         Switch frame=new Switch(this);
-        frame.setText("双屏截图套壳  ·  RP Duo 黑色");
+        frame.setText("双屏截图套壳  ·  RP Duo 正面");
         frame.setTextSize(16);
         frame.setTextColor(0xffdde6ee);
         frame.setMinimumHeight((int)(48*getResources().getDisplayMetrics().density));
         frame.setChecked(DuoFrame.enabled(this));
+        RadioGroup colors=new RadioGroup(this);
+        colors.setOrientation(RadioGroup.HORIZONTAL);
+        colors.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        colors.addView(label("机身颜色     ",16,0xffb6c4d2));
+        for (String name:new String[]{"黑色","灰色"}) {
+            RadioButton option=new RadioButton(this);
+            option.setId(android.view.View.generateViewId());
+            option.setText(name);
+            option.setTextSize(16);
+            option.setTextColor(0xffeeeeee);
+            colors.addView(option,new RadioGroup.LayoutParams(0,-2,1));
+        }
+        int grayId=colors.getChildAt(2).getId();
+        colors.check(DuoFrame.gray(this) ? grayId : colors.getChildAt(1).getId());
+        colors.setOnCheckedChangeListener((group,id)-> DuoFrame.setGray(this,id==grayId));
+        colors.setVisibility(frame.isChecked() ? android.view.View.VISIBLE : android.view.View.GONE);
         frame.setOnCheckedChangeListener((button,checked) -> {
+            colors.setVisibility(checked ? android.view.View.VISIBLE : android.view.View.GONE);
             DuoFrame.enable(this,checked);
             ((Button)row.getChildAt(1)).setText(checked ? "双屏套壳" : "双屏拼接");
         });
         ((Button)row.getChildAt(1)).setText(frame.isChecked() ? "双屏套壳" : "双屏拼接");
         panel.addView(frame);
+        panel.addView(colors);
         permission = new Button(this);
         permission.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         panel.addView(permission);
