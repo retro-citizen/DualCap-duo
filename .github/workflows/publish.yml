@@ -15,7 +15,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          target=2d2a23c67ca2f5cc2df576cbd72a0bc85db4fa29
+          target=58ce778d6a3c1401df400fe5e5caed677eae5760
           test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/main --jq .object.sha)" = "$target"
           sha256sum -c SHA256SUMS.txt
           gh release create v1.3.0 --draft --target "$target" --title "DualCap Duo v1.3.0 · Retroid Pocket Duo" --notes-file release.md DualCap-Duo-v1.3.0.apk SHA256SUMS.txt
