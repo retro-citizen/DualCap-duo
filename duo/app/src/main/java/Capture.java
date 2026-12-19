@@ -235,7 +235,9 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
             Uri uri=null;
             try {
                 Bitmap out=top!=null ? top : bottom;
-                if (top!=null && bottom!=null) {
+                if (top!=null && bottom!=null && DuoFrame.enabled(this)) {
+                    out=DuoFrame.render(this,top,bottom);
+                } else if (top!=null && bottom!=null) {
                     int w=Math.max(top.getWidth(),bottom.getWidth());
                     out=Bitmap.createBitmap(w,top.getHeight()+bottom.getHeight(),Bitmap.Config.ARGB_8888);
                     Canvas c=new Canvas(out);

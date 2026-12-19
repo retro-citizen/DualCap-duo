@@ -49,6 +49,18 @@ public class Main extends Activity {
             row.addView(button,new LinearLayout.LayoutParams(0,-2,1));
         }
         panel.addView(row);
+        Switch frame=new Switch(this);
+        frame.setText("双屏截图套壳  ·  RP Duo 黑色");
+        frame.setTextSize(16);
+        frame.setTextColor(0xffdde6ee);
+        frame.setMinimumHeight((int)(48*getResources().getDisplayMetrics().density));
+        frame.setChecked(DuoFrame.enabled(this));
+        frame.setOnCheckedChangeListener((button,checked) -> {
+            DuoFrame.enable(this,checked);
+            ((Button)row.getChildAt(1)).setText(checked ? "双屏套壳" : "双屏拼接");
+        });
+        ((Button)row.getChildAt(1)).setText(frame.isChecked() ? "双屏套壳" : "双屏拼接");
+        panel.addView(frame);
         permission = new Button(this);
         permission.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         panel.addView(permission);
