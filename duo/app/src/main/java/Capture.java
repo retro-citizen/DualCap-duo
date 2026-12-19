@@ -66,7 +66,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
         params.setFitInsetsTypes(0);
         View strip = new View(ctx) {
             float x,y;
-            boolean tracking;
+            boolean tracking, vertical, armed;
             int zone;
             @Override public boolean onTouchEvent(MotionEvent e) {
                 switch (e.getActionMasked()) {
@@ -76,6 +76,8 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
                         x=e.getRawX();
                         y=e.getRawY();
                         zone=Math.min(2,Math.max(0,(int)(3*e.getX()/getWidth())));
+                        vertical=false;
+                        armed=false;
                         tracking=true;
                         return true;
                     case MotionEvent.ACTION_CANCEL:
@@ -86,8 +88,20 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
                 }
                 if (!tracking) return true;
                 float dx=e.getRawX()-x, dy=y-e.getRawY();
-                int mode=dy>=40*density ? zone :
-                    (Math.abs(dx)>=32*density && Math.abs(dx)>Math.abs(dy) ? (dx<0 ? 0 : 2) : -1);
+                // Once an upward swipe is recognized, never reinterpret its release
+                // as a horizontal shortcut. Returning to the edge only cancels it.
+                if (dy>=40*density) {
+                    vertical=true;
+                    armed=true;
+                } else if (dy<=24*density) {
+                    armed=false;
+                }
+                int mode=-1;
+                if (vertical) {
+                    if (armed) mode=zone;
+                } else if (Math.abs(dx)>=32*density && Math.abs(dy)<16*density) {
+                    mode=dx<0 ? 0 : 2;
+                }
                 if (mode!=preview) {
                     if (mode<0) dismiss(false);
                     else showIcon(mode);
