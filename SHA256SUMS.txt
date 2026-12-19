@@ -1,1 +1,1 @@
-d8aab3faf30a852c47ec01d060267848052ffd893c1ee6e05c3b2c5baf21fad8  DualCap-Duo-v1.2.0.apk
+cfdb15ab23e8a6ba87aae5d2392f0d3bbe0860fcd51e611f50b00fdcb68b3803  DualCap-Duo-v1.3.0.apk
