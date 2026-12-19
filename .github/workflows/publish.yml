@@ -1,0 +1,32 @@
+name: Publish DualCap Duo 1.2.0
+on:
+  push:
+    branches: [publish/v1.2.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.actor == 'retro-citizen'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          target=e203ad6036001ee3ff73d052111deab39af255fe
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/main --jq .object.sha)" = "$target"
+          sha256sum -c SHA256SUMS.txt
+          gh release create v1.2.0 --draft --target "$target" --title "DualCap Duo v1.2.0 · Retroid Pocket Duo" --notes-file release.md DualCap-Duo-v1.2.0.apk SHA256SUMS.txt
+          mkdir check
+          gh release download v1.2.0 --dir check
+          cmp SHA256SUMS.txt check/SHA256SUMS.txt
+          (cd check && sha256sum -c SHA256SUMS.txt)
+          gh release edit v1.2.0 --draft=false --latest
+          gh release view v1.2.0 --json url,isDraft,assets --jq '{url,isDraft,files:[.assets[]|{name,size}]}' > published.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add published.json
+          git commit -m "Record verified release assets"
+          git push origin HEAD:publish/v1.2.0
