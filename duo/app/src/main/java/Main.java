@@ -81,6 +81,39 @@ public class Main extends Activity {
         panel.addView(frame);
         panel.addView(styles);
         panel.addView(colors);
+        android.content.SharedPreferences prefs=getSharedPreferences("capture",MODE_PRIVATE);
+        Switch sound=new Switch(this);
+        sound.setText("截图成功提示音");
+        sound.setTextSize(16);
+        sound.setTextColor(0xffdde6ee);
+        sound.setMinimumHeight((int)(48*getResources().getDisplayMetrics().density));
+        sound.setChecked(prefs.getBoolean(ShotSound.ENABLED,true));
+        panel.addView(sound);
+        LinearLayout volume=new LinearLayout(this);
+        volume.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView level=label("",16,0xffdde6ee);
+        level.setMinEms(7);
+        volume.addView(level);
+        SeekBar bar=new SeekBar(this);
+        bar.setMax(100);
+        bar.setContentDescription("截图提示音音量");
+        bar.setProgress(prefs.getInt(ShotSound.VOLUME,50));
+        level.setText("音量  "+bar.getProgress()+"%");
+        bar.setEnabled(sound.isChecked());
+        volume.addView(bar,new LinearLayout.LayoutParams(0,-2,1));
+        panel.addView(volume);
+        sound.setOnCheckedChangeListener((button,on)->{
+            prefs.edit().putBoolean(ShotSound.ENABLED,on).apply();
+            bar.setEnabled(on);
+        });
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seek,int value,boolean user) {
+                level.setText("音量  "+value+"%");
+                if (user) prefs.edit().putInt(ShotSound.VOLUME,value).apply();
+            }
+            @Override public void onStartTrackingTouch(SeekBar seek) {}
+            @Override public void onStopTrackingTouch(SeekBar seek) {}
+        });
         permission = new Button(this);
         permission.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         panel.addView(permission);
