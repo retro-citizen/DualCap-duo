@@ -1,3 +1,11 @@
+# DualCap Duo · Retroid Pocket Duo
+
+[RP Duo 版本说明、构建和实机测试](duo/README.md) · [源码](duo/app/src/main/)
+
+原项目保留在 app 目录。以下是 Maditer/DualCap 的原始说明。
+
+---
+
 # 双屏截屏助手
 一款为双屏掌机开发的截屏工具，可以在副屏底部上滑来实现快捷截屏的功能、
 ### 2025-11-14 更新：

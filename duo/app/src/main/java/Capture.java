@@ -22,6 +22,8 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
     private WindowManager windows;
     private View handle;
     private boolean busy;
+    private long flashUntil;
+    private long nextShot;
     private int screen = -1;
 
     @Override protected void onServiceConnected() {
@@ -36,6 +38,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
     @Override public void onDisplayRemoved(int id) { refresh(); }
     @Override public void onDestroy() {
         active = null;
+        handler.removeCallbacksAndMessages(null);
         getSystemService(DisplayManager.class).unregisterDisplayListener(this);
         detach();
         super.onDestroy();
@@ -63,7 +66,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
             float x,y;
             final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas c) {
-                paint.setColor(0xbb65eac4);
+                paint.setColor(SystemClock.uptimeMillis() < flashUntil ? 0xffffffff : 0xbb65eac4);
                 float mid = getHeight()/2f;
                 c.drawRoundRect(0,mid-2*density,getWidth(),mid+2*density,8,8,paint);
             }
@@ -86,8 +89,13 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
         } catch (RuntimeException e) { Log.e("Duo","Overlay unavailable",e); }
     }
 
-    void start(int mode,int delay) {
-        if (busy) return;
+    boolean gesturesReady() { return handle != null; }
+
+    boolean start(int mode,int delay) {
+        if (busy) {
+            if (handle!=null) handle.performHapticFeedback(HapticFeedbackConstants.REJECT);
+            return false;
+        }
         busy=true;
         if (handle!=null) handle.setVisibility(View.INVISIBLE);
         handler.postDelayed(() -> {
@@ -96,17 +104,26 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
             if (mode==2) shot(second,b -> save(null,b));
             else shot(Display.DEFAULT_DISPLAY,top -> {
                 if (mode==0) save(top,null);
-                else handler.postDelayed(() -> shot(second,b -> save(top,b)),400);
+                else shot(second,b -> save(top,b));
             });
         },delay);
+        return true;
     }
 
     private void shot(int id,Consumer<Bitmap> success) {
         if (active!=this) return;
+        long now = SystemClock.uptimeMillis();
+        if (now < nextShot) {
+            handler.postAtTime(() -> shot(id,success),nextShot);
+            return;
+        }
+        // Android limits successive requests across both displays.
+        nextShot = now + 360;
         try {
             takeScreenshot(id,getMainExecutor(),new TakeScreenshotCallback() {
                 @Override public void onSuccess(ScreenshotResult result) {
                     try (HardwareBuffer buffer=result.getHardwareBuffer()) {
+                        if (active!=Capture.this) return;
                         Bitmap raw=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
                         if (raw==null) throw new IllegalStateException();
                         Bitmap copy=raw.copy(Bitmap.Config.ARGB_8888,false);
@@ -120,6 +137,10 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
     }
 
     private void save(Bitmap top,Bitmap bottom) {
+        if (handle!=null) {
+            handle.setAlpha(0.45f);
+            handle.setVisibility(View.VISIBLE);
+        }
         new Thread(() -> {
             ContentResolver resolver=getContentResolver();
             Uri uri=null;
@@ -147,18 +168,32 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
                 values.put(MediaStore.Images.Media.IS_PENDING,0);
                 if (resolver.update(uri,values,null,null)!=1) throw new IOException();
                 String message="已保存 "+out.getWidth()+" × "+out.getHeight();
-                handler.post(() -> finish(message));
+                handler.post(() -> finish(message,true));
             } catch (Exception e) {
                 Log.e("Duo","Save failed",e);
                 handler.post(() -> finish("图片保存失败"));
-                if (uri!=null) resolver.delete(uri,null,null);
+                if (uri!=null) {
+                    try { resolver.delete(uri,null,null); }
+                    catch (RuntimeException cleanup) { Log.w("Duo","Pending image cleanup failed",cleanup); }
+                }
             }
         }).start();
     }
-    private void finish(String message) {
+    private void finish(String message) { finish(message,false); }
+
+    private void finish(String message,boolean saved) {
         busy=false;
-        if (handle!=null) handle.setVisibility(View.VISIBLE);
+        if (handle!=null) {
+            handle.setAlpha(1f);
+            handle.setVisibility(View.VISIBLE);
+        }
         Log.i("Duo",message);
-        Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
+        if (saved && handle!=null) {
+            flashUntil=SystemClock.uptimeMillis()+450;
+            handle.invalidate();
+            handle.postInvalidateDelayed(460);
+        } else {
+            Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
+        }
     }
 }

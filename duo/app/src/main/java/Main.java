@@ -44,8 +44,7 @@ public class Main extends Activity {
             button.setOnClickListener(v -> {
                 Capture service = Capture.active;
                 if (service == null) { permission.performClick(); return; }
-                moveTaskToBack(true);
-                service.start(mode,1000);
+                if (service.start(mode,1000)) moveTaskToBack(true);
             });
             row.addView(button,new LinearLayout.LayoutParams(0,-2,1));
         }
@@ -59,9 +58,22 @@ public class Main extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        status.post(updateStatus);
+    }
+
+    @Override protected void onPause() {
+        status.removeCallbacks(updateStatus);
+        super.onPause();
+    }
+
+    private final Runnable updateStatus = this::refreshStatus;
+    private void refreshStatus() {
         boolean ready = Capture.active != null;
-        status.setText((ready ? "服务已开启" : "请开启无障碍服务") +
-            (DisplayUtil.getSecondaryDisplay(this)==null ? "   ·   未检测到副屏" : "   ·   已连接双屏"));
+        boolean dual = DisplayUtil.getSecondaryDisplay(this)!=null;
+        String details = !dual ? "未检测到副屏" : !ready ? "已连接双屏" :
+            Capture.active.gesturesReady() ? "副屏手势已就绪" : "手势不可用，请用下方按钮";
+        status.setText((ready ? "服务已开启" : "请开启无障碍服务") + "   ·   " + details);
         permission.setText(ready ? "管理无障碍服务" : "打开无障碍设置，选择 DualCap Duo");
+        status.postDelayed(updateStatus,1500);
     }
 }
