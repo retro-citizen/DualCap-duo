@@ -1,32 +1,65 @@
-name: Publish DualCap Duo 1.3.0
+name: Publish DualCap Duo
 on:
   push:
-    branches: [publish/v1.3.0]
+    branches: ['publish/v*']
 permissions:
   contents: write
+concurrency:
+  group: dualcap-release
+  cancel-in-progress: false
 jobs:
   publish:
-    if: github.actor == 'retro-citizen'
+    if: github.actor == 'retro-citizen' && !github.event.deleted
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verify and publish signed APK
+        with:
+          fetch-depth: 0
+      - name: Verify release and merge before publishing
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
           set -euo pipefail
-          target=58ce778d6a3c1401df400fe5e5caed677eae5760
-          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/main --jq .object.sha)" = "$target"
-          sha256sum -c SHA256SUMS.txt
-          gh release create v1.3.0 --draft --target "$target" --title "DualCap Duo v1.3.0 · Retroid Pocket Duo" --notes-file release.md DualCap-Duo-v1.3.0.apk SHA256SUMS.txt
-          mkdir check
-          gh release download v1.3.0 --dir check
-          cmp SHA256SUMS.txt check/SHA256SUMS.txt
-          (cd check && sha256sum -c SHA256SUMS.txt)
-          gh release edit v1.3.0 --draft=false --latest
-          gh release view v1.3.0 --json url,isDraft,assets --jq '{url,isDraft,files:[.assets[]|{name,size}]}' > published.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          version="${GITHUB_REF_NAME#publish/}"
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          apk="DualCap-Duo-$version.apk"
+          grep -Fq "android:versionName=\"${version#v}\"" duo/app/src/main/AndroidManifest.xml
+          test "$(sha256sum "$apk")" = "$(cat SHA256SUMS.txt)"
+          test -s release.md
+          git config user.name retro-citizen
+          git config user.email retro-citizen@users.noreply.github.com
+          git fetch origin main
+          test "$(git rev-parse "origin/$GITHUB_REF_NAME")" = "$GITHUB_SHA"
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            git merge-base --is-ancestor origin/main "$GITHUB_SHA"
+          fi
+          if gh release view "$version" --json isDraft > "$RUNNER_TEMP/state.json"; then
+            if jq -e '.isDraft' "$RUNNER_TEMP/state.json"; then
+              gh release edit "$version" --notes-file release.md
+              gh release upload "$version" "$apk" SHA256SUMS.txt --clobber
+            else
+              git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+            fi
+          else
+            gh release create "$version" --draft --target "$GITHUB_SHA" --title "DualCap Duo $version" --notes-file release.md "$apk" SHA256SUMS.txt
+          fi
+          check=$(mktemp -d)
+          gh release download "$version" --dir "$check"
+          cmp SHA256SUMS.txt "$check/SHA256SUMS.txt"
+          cmp "$apk" "$check/$apk"
+          git switch -C main origin/main
+          git merge --no-ff "$GITHUB_SHA" -m "Merge verified $version release into main"
+          cmp SHA256SUMS.txt "$check/SHA256SUMS.txt"
+          cmp "$apk" "$check/$apk"
+          git push origin HEAD:main
+          if [[ "$(gh release view "$version" --json isDraft --jq .isDraft)" == true ]]; then
+            gh release edit "$version" --target "$(git rev-parse HEAD)" --draft=false --latest
+          fi
+          gh release view "$version" --json url,isDraft,assets --jq '{url,isDraft,files:[.assets[]|{name,size}]}' > published.json
+          jq -e '.isDraft == false' published.json
           git add published.json
-          git commit -m "Record verified release assets"
-          git push origin HEAD:publish/v1.3.0
+          if ! git diff --cached --quiet; then
+            git commit -m "Record published $version assets"
+            git push origin HEAD:main
+          fi
