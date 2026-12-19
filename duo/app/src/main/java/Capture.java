@@ -22,7 +22,8 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
     private WindowManager windows;
     private View handle;
     private boolean busy;
-    private long flashUntil;
+    private android.widget.ImageView icon;
+    private int preview = -1;
     private long nextShot;
     private int screen = -1;
 
@@ -44,6 +45,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
         super.onDestroy();
     }
     private void detach() {
+        clearIcon();
         if (handle != null) windows.removeViewImmediate(handle);
         handle = null;
         screen = -1;
@@ -58,25 +60,44 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
         windows = ctx.getSystemService(WindowManager.class);
         float density = ctx.getResources().getDisplayMetrics().density;
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-            (int)(108*density),(int)(22*density),type,
+            WindowManager.LayoutParams.MATCH_PARENT,Math.round(24*density),type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
-        params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        params.y = (int)(6*density);
+        params.gravity = Gravity.BOTTOM;
+        params.setFitInsetsTypes(0);
         View strip = new View(ctx) {
             float x,y;
-            final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            @Override protected void onDraw(Canvas c) {
-                paint.setColor(SystemClock.uptimeMillis() < flashUntil ? 0xffffffff : 0xbb65eac4);
-                float mid = getHeight()/2f;
-                c.drawRoundRect(0,mid-2*density,getWidth(),mid+2*density,8,8,paint);
-            }
+            boolean tracking;
+            int zone;
             @Override public boolean onTouchEvent(MotionEvent e) {
-                if (e.getAction()==MotionEvent.ACTION_DOWN) { x=e.getRawX(); y=e.getRawY(); }
-                if (e.getAction()==MotionEvent.ACTION_UP) {
-                    float dx=e.getRawX()-x, dy=y-e.getRawY();
-                    if (Math.abs(dx)>Math.abs(dy) && Math.abs(dx)>32*density)
-                        start(dx<0 ? 0 : 2,120);
-                    else if (dy>32*density) start(1,120);
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        if (busy) return false;
+                        clearIcon();
+                        x=e.getRawX();
+                        y=e.getRawY();
+                        zone=Math.min(2,Math.max(0,(int)(3*e.getX()/getWidth())));
+                        tracking=true;
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                    case MotionEvent.ACTION_POINTER_DOWN:
+                        tracking=false;
+                        dismiss(false);
+                        return true;
+                }
+                if (!tracking) return true;
+                float dx=e.getRawX()-x, dy=y-e.getRawY();
+                int mode=dy>=40*density ? zone :
+                    (Math.abs(dx)>=32*density && Math.abs(dx)>Math.abs(dy) ? (dx<0 ? 0 : 2) : -1);
+                if (mode!=preview) {
+                    if (mode<0) dismiss(false);
+                    else showIcon(mode);
+                }
+                if (e.getActionMasked()==MotionEvent.ACTION_UP) {
+                    tracking=false;
+                    if (mode>=0) {
+                        dismiss(true);
+                        start(mode,360);
+                    }
                 }
                 return true;
             }
@@ -89,6 +110,63 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
         } catch (RuntimeException e) { Log.e("Duo","Overlay unavailable",e); }
     }
 
+    private void clearIcon() {
+        preview=-1;
+        if (icon==null) return;
+        icon.animate().cancel();
+        windows.removeViewImmediate(icon);
+        icon=null;
+    }
+
+    private void showIcon(int mode) {
+        clearIcon();
+        Context ctx=handle.getContext();
+        float dp=ctx.getResources().getDisplayMetrics().density;
+        int size=Math.round(80*dp);
+        WindowManager.LayoutParams p=new WindowManager.LayoutParams(size,size,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,PixelFormat.TRANSLUCENT);
+        p.gravity=Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        p.setFitInsetsTypes(0);
+        p.x=(mode-1)*handle.getWidth()/3;
+        p.y=Math.round(4*dp);
+        android.widget.ImageView view=new android.widget.ImageView(ctx);
+        int pad=Math.round(16*dp);
+        view.setPadding(pad,pad,pad,pad);
+        view.setImageResource(mode==0 ? R.drawable.ic_feature_main :
+            mode==1 ? R.drawable.ic_feature_both : R.drawable.ic_feature_sub);
+        view.setAlpha(0f);
+        view.setTranslationY(30*dp);
+        try {
+            windows.addView(view,p);
+        } catch (RuntimeException e) {
+            Log.w("Duo","Gesture preview unavailable",e);
+            return;
+        }
+        icon=view;
+        preview=mode;
+        view.animate().alpha(1).translationY(0).setDuration(250).start();
+    }
+
+    private void dismiss(boolean commit) {
+        preview=-1;
+        android.widget.ImageView view=icon;
+        if (view==null) return;
+        view.animate().cancel();
+        Runnable remove=() -> { if (icon==view) clearIcon(); };
+        if (!commit) {
+            view.animate().alpha(0).translationY(30*view.getResources().getDisplayMetrics().density)
+                .setDuration(200).withEndAction(remove).start();
+            return;
+        }
+        view.animate().alpha(1).translationY(0).scaleX(1.2f).scaleY(1.2f)
+            .setDuration(100).withEndAction(() -> {
+                if (icon==view) view.animate().alpha(0).scaleX(1).scaleY(1)
+                    .setDuration(200).withEndAction(remove).start();
+            }).start();
+    }
+
     boolean gesturesReady() { return handle != null; }
 
     boolean start(int mode,int delay) {
@@ -97,7 +175,8 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
             return false;
         }
         busy=true;
-        if (handle!=null) handle.setVisibility(View.INVISIBLE);
+        // Remove the preview before capture even with slow system animations.
+        handler.postDelayed(this::clearIcon,Math.max(0,delay-60));
         handler.postDelayed(() -> {
             int second = DisplayUtil.getSecondaryDisplayId(this);
             if (mode!=0 && second<0) { finish("请先打开副屏"); return; }
@@ -137,10 +216,6 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
     }
 
     private void save(Bitmap top,Bitmap bottom) {
-        if (handle!=null) {
-            handle.setAlpha(0.45f);
-            handle.setVisibility(View.VISIBLE);
-        }
         new Thread(() -> {
             ContentResolver resolver=getContentResolver();
             Uri uri=null;
@@ -183,17 +258,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
 
     private void finish(String message,boolean saved) {
         busy=false;
-        if (handle!=null) {
-            handle.setAlpha(1f);
-            handle.setVisibility(View.VISIBLE);
-        }
         Log.i("Duo",message);
-        if (saved && handle!=null) {
-            flashUntil=SystemClock.uptimeMillis()+450;
-            handle.invalidate();
-            handle.postInvalidateDelayed(460);
-        } else {
-            Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
-        }
+        if (!saved) Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
     }
 }

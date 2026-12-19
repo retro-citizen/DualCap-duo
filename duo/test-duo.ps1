@@ -9,12 +9,12 @@ function Invoke-DuoDevice {
 $dir = Join-Path $PSScriptRoot '.local/tests'
 New-Item $dir -ItemType Directory -Force | Out-Null
 $remote = '/sdcard/Pictures/DualCap'
-$overlay = Invoke-DuoDevice shell dumpsys input | Select-String 'name=.* dev.retrocitizen.duo, id=.*displayId=2,.*frame=\[532,904\]\[748,948\]'
+$overlay = Invoke-DuoDevice shell dumpsys input | Select-String 'name=.* dev.retrocitizen.duo, id=.*displayId=2,.*frame=\[0,912\]\[1280,960\]'
 if (!$overlay) { throw 'Expected RP Duo gesture strip missing or moved' }
 Invoke-DuoDevice shell mkdir -p $remote
-foreach ($case in @(@(640,650,1920,2040),@(360,926,1920,1080),@(920,926,1280,960))) {
+foreach ($case in @(@(640,650,1920,2040),@(180,650,1920,1080),@(1100,650,1280,960))) {
     $before = @(Invoke-DuoDevice shell ls $remote)
-    Invoke-DuoDevice shell input -d 2 swipe 640 926 $case[0] $case[1] 200
+    Invoke-DuoDevice shell input -d 2 swipe $case[0] 959 $case[0] $case[1] 200
     Start-Sleep -Seconds 2
     $added = @(Invoke-DuoDevice shell ls $remote | Where-Object { $_ -notin $before -and $_ -match '^Duo_\d+\.png$' })
     if ($added.Count -ne 1) { throw "Expected one new PNG, got $($added.Count)" }

@@ -34,7 +34,7 @@ public class Main extends Activity {
         panel.addView(label("RETROID  /  POCKET DUO",14,0xff6ce3be));
         panel.addView(label("DualCap Duo",32,0xffffffff));
         panel.addView(status = label("",16,0xff6ce3be));
-        panel.addView(label("副屏底部短条上滑截双屏，向左滑截主屏，向右滑截副屏。",17,0xffdde6ee));
+        panel.addView(label("从副屏底边上滑，左区截主屏，中区截双屏，右区截副屏。出现图标后松手，滑回底边取消。",17,0xffdde6ee));
         panel.addView(label("点下方按钮后，应用会退到后台，约 1 秒后截图。",15,0xffb6c4d2));
         LinearLayout row = new LinearLayout(this);
         for (int i=0; i<3; i++) {
