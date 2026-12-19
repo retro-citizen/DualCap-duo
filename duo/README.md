@@ -6,7 +6,7 @@
 
 ## 套壳素材
 
-DuoFrame 使用 Android Canvas 绘制黑色或灰色正面机身，输出 2880 × 3072 PNG。主屏与副屏按原比例居中显示。
+默认样式使用 RPDLShot v1.5.3 的 `assets/frame.webp`，输出 2768 × 3408 PNG。自绘样式由 DuoFrame 使用 Android Canvas 绘制黑色或灰色正面机身，输出 2880 × 3072 PNG。主屏与副屏按原比例居中显示。
 
 ## 构建
 
@@ -23,4 +23,4 @@ DuoFrame 使用 Android Canvas 绘制黑色或灰色正面机身，输出 2880 �
 
 在 duo 目录运行 `./build-duo.ps1`。脚本使用本机共享的 JRE 17 和 Android Build Tools，可用 -tools 指定工具目录。需在 .local 下放置 Android 35 的 android.jar、ecj.jar 和原调试签名 duo-debug.p12，首次构建缺少签名时会生成新签名。中间文件放在 build-local，安装包放在 dist。签名文件、调试截图和中间产物不提交。仓库首页的示例图单独存放在 docs 目录。
 
-双屏亮起并显示静态画面时，在 duo 目录执行 `./test-duo.ps1 -Serial <设备序列号> -Adb <adb.exe路径>`。关闭套壳测试时加 `-Plain`。脚本覆盖三个分区、左侧上滑后向右回落和回到底边取消。脚本要求副屏编号为 2 且分辨率为 1280×960、密度为 2，会在掌机相册保留四张测试图，并把副本放在 .local/tests。
+双屏亮起并显示静态画面时，在 duo 目录执行 `./test-duo.ps1 -Serial <设备序列号> -Adb <adb.exe路径>`。默认测试 RPDLShot，自绘款加 `-Drawn`，关闭套壳测试时加 `-Plain`。脚本覆盖三个分区、左侧上滑后向右回落和回到底边取消。脚本要求副屏编号为 2 且分辨率为 1280×960、密度为 2，会在掌机相册保留四张测试图，并把副本放在 .local/tests。

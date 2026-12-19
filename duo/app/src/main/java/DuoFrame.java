@@ -20,20 +20,43 @@ final class DuoFrame {
         context.getSharedPreferences(SETTINGS,0).edit().putBoolean(GRAY,value).apply();
     }
 
+    static boolean useRpdl(Context ctx) {
+        return ctx.getSharedPreferences(SETTINGS,0).getBoolean("rpdl_frame",true);
+    }
+    static void setRpdl(Context ctx,boolean value) {
+        ctx.getSharedPreferences(SETTINGS,0).edit().putBoolean("rpdl_frame",value).apply();
+    }
+
     private final Canvas c;
     private final boolean gray;
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG | Paint.FILTER_BITMAP_FLAG);
     private static final Shader.TileMode CLAMP=Shader.TileMode.CLAMP;
 
     static Bitmap render(Context ctx,Bitmap main,Bitmap sub) {
+        if (useRpdl(ctx)) {
+            Bitmap shell=BitmapFactory.decodeResource(ctx.getResources(),R.drawable.rpdl_frame);
+            if (shell==null) throw new IllegalStateException("Missing RPDLShot frame");
+            try {
+                // Double the 1384 x 1704 asset so the main capture fits at native resolution.
+                Bitmap output=Bitmap.createBitmap(2768,3408,Bitmap.Config.ARGB_8888);
+                Canvas canvas=new Canvas(output);
+                DuoFrame frame=new DuoFrame(canvas,false);
+                canvas.drawBitmap(shell,null,new Rect(0,0,2768,3408),frame.p);
+                frame.screen(main,424,398,1920,1080);
+                frame.screen(sub,724,1981,1320,990);
+                return output;
+            } finally {
+                shell.recycle();
+            }
+        }
         Bitmap out=Bitmap.createBitmap(2880,3072,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(out);
         canvas.scale(3,3);
         DuoFrame frame=new DuoFrame(canvas,gray(ctx));
         frame.body();
         // Draw both screen rectangles at integer pixel boundaries.
-        frame.screen(main,160,80,640);
-        frame.screen(sub,240,584,480);
+        frame.screen(main,160,80,640,360);
+        frame.screen(sub,240,584,480,360);
         return out;
     }
     private DuoFrame(Canvas canvas,boolean light) { c=canvas; gray=light; }
@@ -181,11 +204,11 @@ final class DuoFrame {
         c.restore();
     }
 
-    private void screen(Bitmap image,int x,int y,int width) {
+    private void screen(Bitmap image,int x,int y,int width,int height) {
         solid(Color.BLACK);
-        c.drawRect(x,y,x+width,y+360,p);
-        float scale=Math.min((float)width/image.getWidth(),360f/image.getHeight());
-        float dx=(width-image.getWidth()*scale)/2,dy=(360-image.getHeight()*scale)/2;
-        c.drawBitmap(image,null,new RectF(x+dx,y+dy,x+width-dx,y+360-dy),p);
+        c.drawRect(x,y,x+width,y+height,p);
+        float scale=Math.min((float)width/image.getWidth(),(float)height/image.getHeight());
+        float dx=(width-image.getWidth()*scale)/2,dy=(height-image.getHeight()*scale)/2;
+        c.drawBitmap(image,null,new RectF(x+dx,y+dy,x+width-dx,y+height-dy),p);
     }
 }

@@ -55,29 +55,31 @@ public class Main extends Activity {
         frame.setTextColor(0xffdde6ee);
         frame.setMinimumHeight((int)(48*getResources().getDisplayMetrics().density));
         frame.setChecked(DuoFrame.enabled(this));
-        RadioGroup colors=new RadioGroup(this);
-        colors.setOrientation(RadioGroup.HORIZONTAL);
-        colors.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        colors.addView(label("机身颜色     ",16,0xffb6c4d2));
-        for (String name:new String[]{"黑色","灰色"}) {
-            RadioButton option=new RadioButton(this);
-            option.setId(android.view.View.generateViewId());
-            option.setText(name);
-            option.setTextSize(16);
-            option.setTextColor(0xffeeeeee);
-            colors.addView(option,new RadioGroup.LayoutParams(0,-2,1));
-        }
+        RadioGroup styles=choices("遮罩样式","RPDLShot","DualCap 自绘");
+        int rpdlId=styles.getChildAt(1).getId();
+        styles.check(DuoFrame.useRpdl(this) ? rpdlId : styles.getChildAt(2).getId());
+        RadioGroup colors=choices("机身颜色","黑色","灰色");
         int grayId=colors.getChildAt(2).getId();
         colors.check(DuoFrame.gray(this) ? grayId : colors.getChildAt(1).getId());
         colors.setOnCheckedChangeListener((group,id)-> DuoFrame.setGray(this,id==grayId));
-        colors.setVisibility(frame.isChecked() ? android.view.View.VISIBLE : android.view.View.GONE);
+        Runnable refreshStyle=()->{
+            styles.setVisibility(frame.isChecked() ? android.view.View.VISIBLE : android.view.View.GONE);
+            colors.setVisibility(frame.isChecked() && styles.getCheckedRadioButtonId()!=rpdlId
+                ? android.view.View.VISIBLE : android.view.View.GONE);
+        };
+        styles.setOnCheckedChangeListener((group,id)->{
+            DuoFrame.setRpdl(this,id==rpdlId);
+            refreshStyle.run();
+        });
+        refreshStyle.run();
         frame.setOnCheckedChangeListener((button,checked) -> {
-            colors.setVisibility(checked ? android.view.View.VISIBLE : android.view.View.GONE);
+            refreshStyle.run();
             DuoFrame.enable(this,checked);
             ((Button)row.getChildAt(1)).setText(checked ? "双屏套壳" : "双屏拼接");
         });
         ((Button)row.getChildAt(1)).setText(frame.isChecked() ? "双屏套壳" : "双屏拼接");
         panel.addView(frame);
+        panel.addView(styles);
         panel.addView(colors);
         permission = new Button(this);
         permission.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
@@ -105,5 +107,21 @@ public class Main extends Activity {
         status.setText((ready ? "服务已开启" : "请开启无障碍服务") + "   ·   " + details);
         permission.setText(ready ? "管理无障碍服务" : "打开无障碍设置，选择 DualCap Duo");
         status.postDelayed(updateStatus,1500);
+    }
+
+    private RadioGroup choices(String title,String... names) {
+        RadioGroup group=new RadioGroup(this);
+        group.setOrientation(RadioGroup.HORIZONTAL);
+        group.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        group.addView(label(title+"     ",16,0xffb6c4d2));
+        for (String name:names) {
+            RadioButton option=new RadioButton(this);
+            option.setId(android.view.View.generateViewId());
+            option.setText(name);
+            option.setTextSize(16);
+            option.setTextColor(0xffeeeeee);
+            group.addView(option,new RadioGroup.LayoutParams(0,-2,1));
+        }
+        return group;
     }
 }

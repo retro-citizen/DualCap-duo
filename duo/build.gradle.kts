@@ -6,8 +6,8 @@ android {
         applicationId = namespace
         minSdk = 33
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.2.0"
+        versionCode = 7
+        versionName = "1.3.0"
     }
     sourceSets["main"].apply {
         manifest.srcFile("app/src/main/AndroidManifest.xml")

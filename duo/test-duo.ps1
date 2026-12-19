@@ -1,5 +1,5 @@
 # Run with both screens awake on a static scene. This saves four PNGs on the device.
-param([switch]$Plain, [string]$Adb = 'adb', [Parameter(Mandatory)][string]$Serial)
+param([switch]$Drawn, [switch]$Plain, [string]$Adb = 'adb', [Parameter(Mandatory)][string]$Serial)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 function Invoke-DuoDevice {
@@ -23,7 +23,8 @@ if (@(Invoke-DuoDevice shell ls $remote | Where-Object { $_ -notin $before -and 
     throw 'Returning to the edge unexpectedly saved a screenshot'
 }
 Write-Output 'PASS left swipe cancellation'
-$dual = @(640,650,2880,3072)
+$dual = @(640,650,2768,3408)
+if ($Drawn) { $dual = @(640,650,2880,3072) }
 if ($Plain) { $dual = @(640,650,1920,2040) }
 foreach ($case in @($dual,@(180,650,1920,1080),@(1100,650,1280,960),@(180,890,1920,1080))) {
     $before = @(Invoke-DuoDevice shell ls $remote)
