@@ -31,7 +31,7 @@ public class Main extends Activity {
         int pad = getResources().getDisplayMetrics().widthPixels / 12;
         panel.setPadding(pad,36,pad,36);
         scroll.addView(panel);
-        panel.addView(label("RETROID  /  POCKET DUO",14,0xff6ce3be));
+        panel.addView(label(DuoFrame.thor() ? "AYN  /  THOR" : "RETROID  /  POCKET DUO",14,0xff6ce3be));
         panel.addView(label("DualCap Duo",32,0xffffffff));
         panel.addView(status = label("",16,0xff6ce3be));
         panel.addView(label("从副屏底边上滑，左区截主屏，中区截双屏，右区截副屏。出现图标后松手，滑回底边取消。",17,0xffdde6ee));
@@ -50,37 +50,46 @@ public class Main extends Activity {
         }
         panel.addView(row);
         Switch frame=new Switch(this);
-        frame.setText("双屏截图套壳  ·  RP Duo 正面");
+        frame.setText("双屏截图套壳");
         frame.setTextSize(16);
         frame.setTextColor(0xffdde6ee);
         frame.setMinimumHeight((int)(48*getResources().getDisplayMetrics().density));
         frame.setChecked(DuoFrame.enabled(this));
-        RadioGroup styles=choices("遮罩样式","RPDLShot","DualCap 自绘");
-        int rpdlId=styles.getChildAt(1).getId();
-        styles.check(DuoFrame.useRpdl(this) ? rpdlId : styles.getChildAt(2).getId());
-        RadioGroup colors=choices("机身颜色","黑色","灰色");
-        int grayId=colors.getChildAt(2).getId();
-        colors.check(DuoFrame.gray(this) ? grayId : colors.getChildAt(1).getId());
-        colors.setOnCheckedChangeListener((group,id)-> DuoFrame.setGray(this,id==grayId));
-        Runnable refreshStyle=()->{
-            styles.setVisibility(frame.isChecked() ? android.view.View.VISIBLE : android.view.View.GONE);
-            colors.setVisibility(frame.isChecked() && styles.getCheckedRadioButtonId()!=rpdlId
-                ? android.view.View.VISIBLE : android.view.View.GONE);
+        LinearLayout maskPicker=new LinearLayout(this);
+        maskPicker.setOrientation(LinearLayout.VERTICAL);
+        TextView maskLabel=label("遮罩选择与预览",16,0xffb6c4d2);
+        Spinner masks=new Spinner(this);
+        masks.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,DuoFrame.MASK_NAMES));
+        masks.setSelection(DuoFrame.choice(this));
+        ImageView maskPreview=new ImageView(this);
+        maskPreview.setAdjustViewBounds(true);
+        maskPreview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        maskPreview.setMaxHeight((int)(300*getResources().getDisplayMetrics().density));
+        maskPreview.setBackgroundColor(0xff202833);
+        maskPreview.setPadding(8,8,8,8);
+        Runnable updateMaskPreview=()->{
+            maskLabel.setText("遮罩预览  ·  "+DuoFrame.MASK_NAMES[DuoFrame.resolvedChoice(this)]);
+            maskPreview.setImageBitmap(DuoFrame.render(this,null,null));
         };
-        styles.setOnCheckedChangeListener((group,id)->{
-            DuoFrame.setRpdl(this,id==rpdlId);
-            refreshStyle.run();
+        masks.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent,android.view.View view,int position,long id) {
+                DuoFrame.setChoice(Main.this,position);
+                updateMaskPreview.run();
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
         });
-        refreshStyle.run();
+        maskPicker.addView(maskLabel);
+        maskPicker.addView(masks);
+        maskPicker.addView(maskPreview,new LinearLayout.LayoutParams(-1,(int)(300*getResources().getDisplayMetrics().density)));
+        maskPicker.setVisibility(frame.isChecked()?android.view.View.VISIBLE:android.view.View.GONE);
         frame.setOnCheckedChangeListener((button,checked) -> {
-            refreshStyle.run();
+            maskPicker.setVisibility(checked?android.view.View.VISIBLE:android.view.View.GONE);
             DuoFrame.enable(this,checked);
             ((Button)row.getChildAt(1)).setText(checked ? "双屏套壳" : "双屏拼接");
         });
         ((Button)row.getChildAt(1)).setText(frame.isChecked() ? "双屏套壳" : "双屏拼接");
         panel.addView(frame);
-        panel.addView(styles);
-        panel.addView(colors);
+        panel.addView(maskPicker);
         android.content.SharedPreferences prefs=getSharedPreferences("capture",MODE_PRIVATE);
         Switch sound=new Switch(this);
         sound.setText("截图成功提示音");
@@ -142,19 +151,4 @@ public class Main extends Activity {
         status.postDelayed(updateStatus,1500);
     }
 
-    private RadioGroup choices(String title,String... names) {
-        RadioGroup group=new RadioGroup(this);
-        group.setOrientation(RadioGroup.HORIZONTAL);
-        group.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        group.addView(label(title+"     ",16,0xffb6c4d2));
-        for (String name:names) {
-            RadioButton option=new RadioButton(this);
-            option.setId(android.view.View.generateViewId());
-            option.setText(name);
-            option.setTextSize(16);
-            option.setTextColor(0xffeeeeee);
-            group.addView(option,new RadioGroup.LayoutParams(0,-2,1));
-        }
-        return group;
-    }
 }

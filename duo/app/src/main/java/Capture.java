@@ -248,7 +248,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
                     c.drawBitmap(bottom,(w-bottom.getWidth())/2,top.getHeight(),null);
                 }
                 ContentValues values=new ContentValues();
-                values.put(MediaStore.Images.Media.DISPLAY_NAME,"Duo_"+System.currentTimeMillis()+".png");
+                values.put(MediaStore.Images.Media.DISPLAY_NAME,"ScreenShot_"+System.currentTimeMillis()+".png");
                 values.put(MediaStore.Images.Media.MIME_TYPE,"image/png");
                 values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/DualCap");
                 values.put(MediaStore.Images.Media.IS_PENDING,1);

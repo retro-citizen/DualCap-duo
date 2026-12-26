@@ -14,10 +14,7 @@ public class DisplayUtil {
         }
 
         for (Display display : displays) {
-            if (display.getDisplayId() == 2 && usable(display) && display.getMode().getPhysicalWidth() == 1280 && display.getMode().getPhysicalHeight() == 960) return display;
-        }
-        for (Display display : displays) {
-            if (usable(display) && display.getName().endsWith("#2")) return display;
+            if (usable(display)) return display;
         }
         return null;
     }

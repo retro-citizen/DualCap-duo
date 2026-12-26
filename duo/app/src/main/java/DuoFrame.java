@@ -6,57 +6,73 @@ import android.graphics.*;
 final class DuoFrame {
     private static final String SETTINGS="capture";
     private static final String KEY="duo_frame";
-    private static final String GRAY="gray_shell";
+    private static final String MASK="mask_choice";
+    static final String[] MASK_NAMES={"自动匹配设备","RPDLShot · RP Duo","DualCap 自绘 · 黑色","DualCap 自绘 · 灰色","AYN Thor · 白色","AYN Thor · 紫色","AYN Thor · 黑色"};
+    static boolean thor() {
+        return android.os.Build.MODEL.toLowerCase(java.util.Locale.ROOT).contains("thor");
+    }
+    static int choice(Context ctx) {
+        android.content.SharedPreferences prefs=ctx.getSharedPreferences(SETTINGS,0);
+        int value=prefs.getInt(MASK,0);
+        if (!prefs.contains(MASK) && !thor() && !prefs.getBoolean("rpdl_frame",true))
+            return prefs.getBoolean("gray_shell",false) ? 3 : 2;
+        return value>=0 && value<MASK_NAMES.length ? value : 0;
+    }
+    static void setChoice(Context ctx,int value) {
+        ctx.getSharedPreferences(SETTINGS,0).edit().putInt(MASK,value).apply();
+    }
+    static int resolvedChoice(Context ctx) {
+        int value=choice(ctx);
+        return value==0 ? (thor() ? 4 : 1) : value;
+    }
     static boolean enabled(Context context) {
         return context.getSharedPreferences(SETTINGS,0).getBoolean(KEY,true);
     }
     static void enable(Context context,boolean value) {
         context.getSharedPreferences(SETTINGS,0).edit().putBoolean(KEY,value).apply();
     }
-    static boolean gray(Context context) {
-        return context.getSharedPreferences(SETTINGS,0).getBoolean(GRAY,false);
-    }
-    static void setGray(Context context,boolean value) {
-        context.getSharedPreferences(SETTINGS,0).edit().putBoolean(GRAY,value).apply();
-    }
-
-    static boolean useRpdl(Context ctx) {
-        return ctx.getSharedPreferences(SETTINGS,0).getBoolean("rpdl_frame",true);
-    }
-    static void setRpdl(Context ctx,boolean value) {
-        ctx.getSharedPreferences(SETTINGS,0).edit().putBoolean("rpdl_frame",value).apply();
-    }
-
     private final Canvas c;
     private final boolean gray;
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG | Paint.FILTER_BITMAP_FLAG);
     private static final Shader.TileMode CLAMP=Shader.TileMode.CLAMP;
 
     static Bitmap render(Context ctx,Bitmap main,Bitmap sub) {
-        if (useRpdl(ctx)) {
-            Bitmap shell=BitmapFactory.decodeResource(ctx.getResources(),R.drawable.rpdl_frame);
-            if (shell==null) throw new IllegalStateException("Missing RPDLShot frame");
-            try {
-                // Double the 1384 x 1704 asset so the main capture fits at native resolution.
-                Bitmap output=Bitmap.createBitmap(2768,3408,Bitmap.Config.ARGB_8888);
-                Canvas canvas=new Canvas(output);
-                DuoFrame frame=new DuoFrame(canvas,false);
-                canvas.drawBitmap(shell,null,new Rect(0,0,2768,3408),frame.p);
+        int selected=resolvedChoice(ctx);
+        boolean preview=main==null;
+        int divisor=preview ? 8 : 1;
+        boolean isThor=selected>=4;
+        int width=isThor ? 2400 : selected==1 ? 2768 : 2880;
+        int height=isThor ? 2900 : selected==1 ? 3408 : 3072;
+        Bitmap out=Bitmap.createBitmap(width/divisor,height/divisor,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(out);
+        canvas.scale((float)out.getWidth()/width,(float)out.getHeight()/height);
+        DuoFrame frame=new DuoFrame(canvas,selected==3);
+        if (selected==2 || selected==3) {
+            canvas.scale(3,3);
+            frame.body();
+            frame.screen(main,160,80,640,360);
+            frame.screen(sub,240,584,480,360);
+            return out;
+        }
+        int id=selected==4 ? R.drawable.thor_white : selected==5 ? R.drawable.thor_purple :
+            selected==6 ? R.drawable.thor_black : R.drawable.rpdl_frame;
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inSampleSize=preview ? 4 : 1;
+        Bitmap shell=BitmapFactory.decodeResource(ctx.getResources(),id,options);
+        if (shell==null) throw new IllegalStateException("Missing frame");
+        try {
+            Rect bounds=new Rect(0,0,width,height);
+            if (isThor) {
+                // Draw behind the transparent windows so their rounded edges stay intact.
+                frame.screen(main,240,180,1920,1080);
+                frame.screen(sub,655,1538,1090,950);
+                canvas.drawBitmap(shell,null,bounds,frame.p);
+            } else {
+                canvas.drawBitmap(shell,null,bounds,frame.p);
                 frame.screen(main,424,398,1920,1080);
                 frame.screen(sub,724,1981,1320,990);
-                return output;
-            } finally {
-                shell.recycle();
             }
-        }
-        Bitmap out=Bitmap.createBitmap(2880,3072,Bitmap.Config.ARGB_8888);
-        Canvas canvas=new Canvas(out);
-        canvas.scale(3,3);
-        DuoFrame frame=new DuoFrame(canvas,gray(ctx));
-        frame.body();
-        // Draw both screen rectangles at integer pixel boundaries.
-        frame.screen(main,160,80,640,360);
-        frame.screen(sub,240,584,480,360);
+        } finally { shell.recycle(); }
         return out;
     }
     private DuoFrame(Canvas canvas,boolean light) { c=canvas; gray=light; }
@@ -205,8 +221,9 @@ final class DuoFrame {
     }
 
     private void screen(Bitmap image,int x,int y,int width,int height) {
-        solid(Color.BLACK);
+        solid(image==null ? (y<500 ? 0xff26577c : 0xff287365) : Color.BLACK);
         c.drawRect(x,y,x+width,y+height,p);
+        if (image==null) return;
         float scale=Math.min((float)width/image.getWidth(),(float)height/image.getHeight());
         float dx=(width-image.getWidth()*scale)/2,dy=(height-image.getHeight()*scale)/2;
         c.drawBitmap(image,null,new RectF(x+dx,y+dy,x+width-dx,y+height-dy),p);
