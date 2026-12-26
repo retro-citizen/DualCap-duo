@@ -11,7 +11,7 @@ import com.screencap.assistant.DisplayUtil;
 public class Main extends Activity {
     private TextView status;
     private Button permission;
-    private final String[] modes = {"主屏", "双屏拼接", "副屏"};
+    private final String[] modes = {"上屏", "双屏拼接", "下屏"};
 
     private TextView label(String text, int size, int color) {
         TextView view = new TextView(this);
@@ -34,21 +34,36 @@ public class Main extends Activity {
         panel.addView(label(DisplayUtil.profile(this)==com.screencap.assistant.ScreenProfile.THOR ? "AYN  /  THOR" : "RETROID  /  POCKET DUO",14,0xff6ce3be));
         panel.addView(label("DualCap Duo",32,0xffffffff));
         panel.addView(status = label("",16,0xff6ce3be));
-        panel.addView(label("从副屏底边上滑，左区截主屏，中区截双屏，右区截副屏。出现图标后松手，滑回底边取消。",17,0xffdde6ee));
+        panel.addView(label("从下屏底边上滑，分区顺序与下方按钮一致。出现图标后松手，滑回底边取消。",17,0xffdde6ee));
         panel.addView(label("点下方按钮后，应用会退到后台，约 1 秒后截图。",15,0xffb6c4d2));
         LinearLayout row = new LinearLayout(this);
         for (int i=0; i<3; i++) {
-            final int mode = i;
+            final int zone = i;
             Button button = new Button(this);
-            button.setText(modes[i]);
+
             button.setOnClickListener(v -> {
                 Capture service = Capture.active;
                 if (service == null) { permission.performClick(); return; }
-                if (service.start(mode,1000)) moveTaskToBack(true);
+                if (service.start(GestureOrder.mode(this,zone),1000)) moveTaskToBack(true);
             });
             row.addView(button,new LinearLayout.LayoutParams(0,-2,1));
         }
         panel.addView(row);
+        Button order=new Button(this);
+        order.setText("调整上滑顺序（左 → 中 → 右）");
+        panel.addView(order);
+        Runnable refreshOrder=()->{
+            modes[1]=DuoFrame.enabled(this) ? "双屏套壳" : "双屏拼接";
+            for (int zone=0;zone<3;zone++)
+                ((Button)row.getChildAt(zone)).setText(modes[GestureOrder.mode(this,zone)]);
+        };
+        order.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
+            .setTitle("下屏上滑顺序（左 → 中 → 右）")
+            .setSingleChoiceItems(GestureOrder.labels(),GestureOrder.selected(this),(dialog,id)->{
+                GestureOrder.select(this,id);
+                refreshOrder.run();
+                dialog.dismiss();
+            }).setNegativeButton("取消",null).show());
         Switch frame=new Switch(this);
         frame.setText("双屏截图套壳");
         frame.setTextSize(16);
@@ -85,9 +100,9 @@ public class Main extends Activity {
         frame.setOnCheckedChangeListener((button,checked) -> {
             maskPicker.setVisibility(checked?android.view.View.VISIBLE:android.view.View.GONE);
             DuoFrame.enable(this,checked);
-            ((Button)row.getChildAt(1)).setText(checked ? "双屏套壳" : "双屏拼接");
+            refreshOrder.run();
         });
-        ((Button)row.getChildAt(1)).setText(frame.isChecked() ? "双屏套壳" : "双屏拼接");
+        refreshOrder.run();
         folder=label(ShotFolder.label(this),16,0xffdde6ee);
         panel.addView(folder);
         LinearLayout storage=new LinearLayout(this);

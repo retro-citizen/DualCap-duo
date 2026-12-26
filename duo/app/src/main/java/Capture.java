@@ -66,7 +66,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
         View strip = new View(ctx) {
             float x,y;
             boolean tracking, vertical, armed;
-            int zone;
+            int zone,swipeMode;
             @Override public boolean onTouchEvent(MotionEvent e) {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
@@ -75,6 +75,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
                         x=e.getRawX();
                         y=e.getRawY();
                         zone=Math.min(2,Math.max(0,(int)(3*e.getX()/getWidth())));
+                        swipeMode=GestureOrder.mode(Capture.this,zone);
                         vertical=false;
                         armed=false;
                         tracking=true;
@@ -97,13 +98,13 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
                 }
                 int mode=-1;
                 if (vertical) {
-                    if (armed) mode=zone;
+                    if (armed) mode=swipeMode;
                 } else if (Math.abs(dx)>=32*density && Math.abs(dy)<16*density) {
                     mode=dx<0 ? 0 : 2;
                 }
                 if (mode!=preview) {
                     if (mode<0) dismiss(false);
-                    else showIcon(mode);
+                    else showIcon(mode,vertical ? zone : mode);
                 }
                 if (e.getActionMasked()==MotionEvent.ACTION_UP) {
                     tracking=false;
@@ -131,7 +132,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
         icon=null;
     }
 
-    private void showIcon(int mode) {
+    private void showIcon(int mode,int zone) {
         clearIcon();
         Context ctx=handle.getContext();
         float dp=ctx.getResources().getDisplayMetrics().density;
@@ -142,7 +143,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,PixelFormat.TRANSLUCENT);
         p.gravity=Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         p.setFitInsetsTypes(0);
-        p.x=(mode-1)*handle.getWidth()/3;
+        p.x=(zone-1)*handle.getWidth()/3;
         p.y=Math.round(4*dp);
         android.widget.ImageView view=new android.widget.ImageView(ctx);
         int pad=Math.round(16*dp);
