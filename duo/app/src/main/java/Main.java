@@ -88,6 +88,26 @@ public class Main extends Activity {
             ((Button)row.getChildAt(1)).setText(checked ? "双屏套壳" : "双屏拼接");
         });
         ((Button)row.getChildAt(1)).setText(frame.isChecked() ? "双屏套壳" : "双屏拼接");
+        folder=label(ShotFolder.label(this),16,0xffdde6ee);
+        panel.addView(folder);
+        LinearLayout storage=new LinearLayout(this);
+        Button choose=new Button(this);
+        choose.setText("选择截图文件夹");
+        choose.setOnClickListener(v->{
+            try { startActivityForResult(ShotFolder.picker(this),PICK_FOLDER); }
+            catch (android.content.ActivityNotFoundException e) {
+                Toast.makeText(this,"系统文件选择器不可用",Toast.LENGTH_SHORT).show();
+            }
+        });
+        storage.addView(choose,new LinearLayout.LayoutParams(0,-2,1));
+        Button reset=new Button(this);
+        reset.setText("恢复系统截图目录");
+        reset.setOnClickListener(v->{
+            ShotFolder.select(this,null);
+            folder.setText(ShotFolder.label(this));
+        });
+        storage.addView(reset,new LinearLayout.LayoutParams(0,-2,1));
+        panel.addView(storage);
         panel.addView(frame);
         panel.addView(maskPicker);
         android.content.SharedPreferences prefs=getSharedPreferences("capture",MODE_PRIVATE);
@@ -126,8 +146,22 @@ public class Main extends Activity {
         permission = new Button(this);
         permission.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         panel.addView(permission);
-        panel.addView(label("截图服务只响应手动操作。PNG 保存在 Pictures/DualCap。",14,0xffb6c4d2));
+        panel.addView(label("截图服务只响应手动操作。更改目录只影响新截图。",14,0xffb6c4d2));
         setContentView(scroll);
+    }
+
+    private static final int PICK_FOLDER=41;
+    private TextView folder;
+
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if (request!=PICK_FOLDER || result!=RESULT_OK || data==null || data.getData()==null) return;
+        try {
+            ShotFolder.select(this,data.getData());
+            folder.setText(ShotFolder.label(this));
+        } catch (SecurityException | IllegalArgumentException e) {
+            Toast.makeText(this,"无法获得文件夹写入权限，请重新选择",Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override protected void onResume() {

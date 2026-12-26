@@ -5,15 +5,12 @@ import android.content.*;
 import android.graphics.*;
 import android.hardware.HardwareBuffer;
 import android.hardware.display.DisplayManager;
-import android.net.Uri;
 import android.os.*;
-import android.provider.MediaStore;
 import android.util.Log;
 import android.view.*;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.Toast;
 import com.screencap.assistant.DisplayUtil;
-import java.io.*;
 import java.util.function.Consumer;
 
 public class Capture extends AccessibilityService implements DisplayManager.DisplayListener {
@@ -233,8 +230,6 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
 
     private void save(Bitmap top,Bitmap bottom) {
         new Thread(() -> {
-            ContentResolver resolver=getContentResolver();
-            Uri uri=null;
             try {
                 Bitmap out=top!=null ? top : bottom;
                 if (top!=null && bottom!=null && DuoFrame.enabled(this)) {
@@ -247,28 +242,13 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
                     c.drawBitmap(top,(w-top.getWidth())/2,0,null);
                     c.drawBitmap(bottom,(w-bottom.getWidth())/2,top.getHeight(),null);
                 }
-                ContentValues values=new ContentValues();
-                values.put(MediaStore.Images.Media.DISPLAY_NAME,"ScreenShot_"+System.currentTimeMillis()+".png");
-                values.put(MediaStore.Images.Media.MIME_TYPE,"image/png");
-                values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/DualCap");
-                values.put(MediaStore.Images.Media.IS_PENDING,1);
-                uri=resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
-                if (uri==null) throw new IOException();
-                try (OutputStream stream=resolver.openOutputStream(uri)) {
-                    if (!out.compress(Bitmap.CompressFormat.PNG,100,stream)) throw new IOException();
-                }
-                values.clear();
-                values.put(MediaStore.Images.Media.IS_PENDING,0);
-                if (resolver.update(uri,values,null,null)!=1) throw new IOException();
+                ShotFolder.save(this,out);
                 String message="已保存 "+out.getWidth()+" × "+out.getHeight();
                 handler.post(() -> finish(message,true));
             } catch (Exception e) {
-                Log.e("Duo","Save failed",e);
-                handler.post(() -> finish("图片保存失败"));
-                if (uri!=null) {
-                    try { resolver.delete(uri,null,null); }
-                    catch (RuntimeException cleanup) { Log.w("Duo","Pending image cleanup failed",cleanup); }
-                }
+                Log.e("Duo","Save failed: "+e.getClass().getSimpleName());
+                handler.post(() -> finish(ShotFolder.current(this)==null ? "图片保存失败，请检查存储空间" :
+                    "图片保存失败，请检查存储空间或重新选择截图文件夹"));
             }
         }).start();
     }

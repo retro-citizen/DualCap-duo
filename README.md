@@ -11,7 +11,7 @@
 1. 打开 [Releases](https://github.com/retro-citizen/DualCap-duo/releases/latest)，从 Assets 下载 `.apk` 文件并安装。最低系统版本为 Android 13，v1.1.0 已在 Retroid Pocket Duo 双屏实机验证。
 2. 点亮两块屏幕，打开 DualCap Duo，点击「打开无障碍设置」，找到并开启 **DualCap Duo**。
 3. 回到应用，确认显示「副屏手势已就绪」。从下屏底边中间向上滑，看到绿色图标后松手。
-4. 打开系统相册，或在文件管理器中查看 `Pictures/DualCap/`。截图以 PNG 格式保存在本机。
+4. 打开系统相册，或在文件管理器中查看 `Pictures/Screenshots/`。默认保存为 PNG。首页点「选择截图文件夹」可通过系统文件选择器指定目录，重启后仍有效。点「恢复系统截图目录」切回默认位置。旧图不会移动。
 
 ## 截图提示音
 
