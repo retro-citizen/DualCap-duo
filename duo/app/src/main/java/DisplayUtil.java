@@ -13,15 +13,24 @@ public class DisplayUtil {
             return null;
         }
 
+        Display candidate=null;
+        ScreenProfile preferred=ScreenProfile.resolve(android.os.Build.MODEL,0,0);
         for (Display display : displays) {
-            if (display.getDisplayId() == 2 && usable(display) && display.getMode().getPhysicalWidth() == 1280 && display.getMode().getPhysicalHeight() == 960) return display;
+            if (!usable(display)) continue;
+            Display.Mode mode=display.getMode();
+            ScreenProfile panel=ScreenProfile.nativePanel(mode.getPhysicalWidth(),mode.getPhysicalHeight());
+            if (panel==preferred) return display;
+            if (panel!=null) candidate=display;
         }
-        for (Display display : displays) {
-            if (usable(display) && display.getName().endsWith("#2")) return display;
-        }
-        return null;
+        return candidate;
     }
 
+    public static ScreenProfile profile(Context context) {
+        Display display=getSecondaryDisplay(context);
+        Display.Mode mode=display==null ? null : display.getMode();
+        return ScreenProfile.resolve(android.os.Build.MODEL,mode==null ? 0 : mode.getPhysicalWidth(),
+                mode==null ? 0 : mode.getPhysicalHeight());
+    }
     private static boolean usable(Display display) {
         return display.isValid() && display.getDisplayId() != Display.DEFAULT_DISPLAY
                 && display.getState() == Display.STATE_ON

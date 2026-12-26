@@ -5,18 +5,17 @@ import android.content.*;
 import android.graphics.*;
 import android.hardware.HardwareBuffer;
 import android.hardware.display.DisplayManager;
-import android.net.Uri;
 import android.os.*;
-import android.provider.MediaStore;
 import android.util.Log;
 import android.view.*;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.Toast;
 import com.screencap.assistant.DisplayUtil;
-import java.io.*;
 import java.util.function.Consumer;
 
 public class Capture extends AccessibilityService implements DisplayManager.DisplayListener {
+    // Only DOWN must land in this strip. Android keeps routing the swipe outside it.
+    private static final int EDGE_HEIGHT_DP = 6;
     static Capture active;
     private final ShotSound sound=new ShotSound();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -62,14 +61,14 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
         windows = ctx.getSystemService(WindowManager.class);
         float density = ctx.getResources().getDisplayMetrics().density;
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,Math.round(24*density),type,
+            WindowManager.LayoutParams.MATCH_PARENT,Math.round(EDGE_HEIGHT_DP*density),type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.BOTTOM;
         params.setFitInsetsTypes(0);
         View strip = new View(ctx) {
             float x,y;
             boolean tracking, vertical, armed;
-            int zone;
+            int zone,swipeMode;
             @Override public boolean onTouchEvent(MotionEvent e) {
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
@@ -78,6 +77,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
                         x=e.getRawX();
                         y=e.getRawY();
                         zone=Math.min(2,Math.max(0,(int)(3*e.getX()/getWidth())));
+                        swipeMode=GestureOrder.mode(Capture.this,zone);
                         vertical=false;
                         armed=false;
                         tracking=true;
@@ -100,13 +100,13 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
                 }
                 int mode=-1;
                 if (vertical) {
-                    if (armed) mode=zone;
+                    if (armed) mode=swipeMode;
                 } else if (Math.abs(dx)>=32*density && Math.abs(dy)<16*density) {
                     mode=dx<0 ? 0 : 2;
                 }
                 if (mode!=preview) {
                     if (mode<0) dismiss(false);
-                    else showIcon(mode);
+                    else showIcon(mode,vertical ? zone : mode);
                 }
                 if (e.getActionMasked()==MotionEvent.ACTION_UP) {
                     tracking=false;
@@ -134,7 +134,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
         icon=null;
     }
 
-    private void showIcon(int mode) {
+    private void showIcon(int mode,int zone) {
         clearIcon();
         Context ctx=handle.getContext();
         float dp=ctx.getResources().getDisplayMetrics().density;
@@ -145,7 +145,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,PixelFormat.TRANSLUCENT);
         p.gravity=Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         p.setFitInsetsTypes(0);
-        p.x=(mode-1)*handle.getWidth()/3;
+        p.x=(zone-1)*handle.getWidth()/3;
         p.y=Math.round(4*dp);
         android.widget.ImageView view=new android.widget.ImageView(ctx);
         int pad=Math.round(16*dp);
@@ -233,8 +233,6 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
 
     private void save(Bitmap top,Bitmap bottom) {
         new Thread(() -> {
-            ContentResolver resolver=getContentResolver();
-            Uri uri=null;
             try {
                 Bitmap out=top!=null ? top : bottom;
                 if (top!=null && bottom!=null && DuoFrame.enabled(this)) {
@@ -247,28 +245,13 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
                     c.drawBitmap(top,(w-top.getWidth())/2,0,null);
                     c.drawBitmap(bottom,(w-bottom.getWidth())/2,top.getHeight(),null);
                 }
-                ContentValues values=new ContentValues();
-                values.put(MediaStore.Images.Media.DISPLAY_NAME,"Duo_"+System.currentTimeMillis()+".png");
-                values.put(MediaStore.Images.Media.MIME_TYPE,"image/png");
-                values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/DualCap");
-                values.put(MediaStore.Images.Media.IS_PENDING,1);
-                uri=resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
-                if (uri==null) throw new IOException();
-                try (OutputStream stream=resolver.openOutputStream(uri)) {
-                    if (!out.compress(Bitmap.CompressFormat.PNG,100,stream)) throw new IOException();
-                }
-                values.clear();
-                values.put(MediaStore.Images.Media.IS_PENDING,0);
-                if (resolver.update(uri,values,null,null)!=1) throw new IOException();
+                ShotFolder.save(this,out);
                 String message="已保存 "+out.getWidth()+" × "+out.getHeight();
                 handler.post(() -> finish(message,true));
             } catch (Exception e) {
-                Log.e("Duo","Save failed",e);
-                handler.post(() -> finish("图片保存失败"));
-                if (uri!=null) {
-                    try { resolver.delete(uri,null,null); }
-                    catch (RuntimeException cleanup) { Log.w("Duo","Pending image cleanup failed",cleanup); }
-                }
+                Log.e("Duo","Save failed: "+e.getClass().getSimpleName());
+                handler.post(() -> finish(ShotFolder.current(this)==null ? "图片保存失败，请检查存储空间" :
+                    "图片保存失败，请检查存储空间或重新选择截图文件夹"));
             }
         }).start();
     }

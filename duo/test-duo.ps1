@@ -1,4 +1,4 @@
-# Run with both screens awake on a static scene. This saves four PNGs on the device.
+# Run with the default swipe order and both screens awake on a static scene. This saves four PNGs on the device.
 param([switch]$Drawn, [switch]$Plain, [string]$Adb = 'adb', [Parameter(Mandatory)][string]$Serial)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -8,8 +8,8 @@ function Invoke-DuoDevice {
 }
 $dir = Join-Path $PSScriptRoot '.local/tests'
 New-Item $dir -ItemType Directory -Force | Out-Null
-$remote = '/sdcard/Pictures/DualCap'
-$overlay = Invoke-DuoDevice shell dumpsys input | Select-String 'name=.* dev.retrocitizen.duo, id=.*displayId=2,.*frame=\[0,912\]\[1280,960\]'
+$remote = '/sdcard/Pictures/Screenshots'
+$overlay = Invoke-DuoDevice shell dumpsys input | Select-String 'name=.* dev.retrocitizen.duo, id=.*displayId=2,.*frame=\[0,948\]\[1280,960\]'
 if (!$overlay) { throw 'Expected RP Duo gesture strip missing or moved' }
 Invoke-DuoDevice shell mkdir -p $remote
 # A left upward swipe that returns to the edge must not become a right swipe.
@@ -19,14 +19,14 @@ function Invoke-LeftRelease([int]$ReleaseY) {
 $before = @(Invoke-DuoDevice shell ls $remote)
 Invoke-LeftRelease 920
 Start-Sleep -Seconds 2
-if (@(Invoke-DuoDevice shell ls $remote | Where-Object { $_ -notin $before -and $_ -match '^Duo_\d+\.png$' }).Count) {
+if (@(Invoke-DuoDevice shell ls $remote | Where-Object { $_ -notin $before -and $_ -match '^ScreenShot_\d+\.png$' }).Count) {
     throw 'Returning to the edge unexpectedly saved a screenshot'
 }
 Write-Output 'PASS left swipe cancellation'
-$dual = @(640,650,2768,3408)
-if ($Drawn) { $dual = @(640,650,2880,3072) }
-if ($Plain) { $dual = @(640,650,1920,2040) }
-foreach ($case in @($dual,@(180,650,1920,1080),@(1100,650,1280,960),@(180,890,1920,1080))) {
+$dual = @(1100,650,2768,3408)
+if ($Drawn) { $dual = @(1100,650,2880,3072) }
+if ($Plain) { $dual = @(1100,650,1920,2040) }
+foreach ($case in @($dual,@(180,650,1920,1080),@(640,650,1280,960),@(180,890,1920,1080))) {
     $before = @(Invoke-DuoDevice shell ls $remote)
     if ($case[1] -eq 890) {
         Invoke-LeftRelease 890
@@ -34,7 +34,7 @@ foreach ($case in @($dual,@(180,650,1920,1080),@(1100,650,1280,960),@(180,890,19
         Invoke-DuoDevice shell input -d 2 swipe $case[0] 959 $case[0] $case[1] 200
     }
     Start-Sleep -Seconds 2
-    $added = @(Invoke-DuoDevice shell ls $remote | Where-Object { $_ -notin $before -and $_ -match '^Duo_\d+\.png$' })
+    $added = @(Invoke-DuoDevice shell ls $remote | Where-Object { $_ -notin $before -and $_ -match '^ScreenShot_\d+\.png$' })
     if ($added.Count -ne 1) { throw "Expected one new PNG, got $($added.Count)" }
     $file = Join-Path $dir $added[0]
     Invoke-DuoDevice pull "$remote/$($added[0])" $file
