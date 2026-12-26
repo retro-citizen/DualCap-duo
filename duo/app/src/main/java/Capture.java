@@ -14,6 +14,8 @@ import com.screencap.assistant.DisplayUtil;
 import java.util.function.Consumer;
 
 public class Capture extends AccessibilityService implements DisplayManager.DisplayListener {
+    // Only DOWN must land in this strip. Android keeps routing the swipe outside it.
+    private static final int EDGE_HEIGHT_DP = 6;
     static Capture active;
     private final ShotSound sound=new ShotSound();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -59,7 +61,7 @@ public class Capture extends AccessibilityService implements DisplayManager.Disp
         windows = ctx.getSystemService(WindowManager.class);
         float density = ctx.getResources().getDisplayMetrics().density;
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,Math.round(24*density),type,
+            WindowManager.LayoutParams.MATCH_PARENT,Math.round(EDGE_HEIGHT_DP*density),type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.BOTTOM;
         params.setFitInsetsTypes(0);

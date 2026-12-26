@@ -9,7 +9,7 @@ function Invoke-DuoDevice {
 $dir = Join-Path $PSScriptRoot '.local/tests'
 New-Item $dir -ItemType Directory -Force | Out-Null
 $remote = '/sdcard/Pictures/Screenshots'
-$overlay = Invoke-DuoDevice shell dumpsys input | Select-String 'name=.* dev.retrocitizen.duo, id=.*displayId=2,.*frame=\[0,912\]\[1280,960\]'
+$overlay = Invoke-DuoDevice shell dumpsys input | Select-String 'name=.* dev.retrocitizen.duo, id=.*displayId=2,.*frame=\[0,948\]\[1280,960\]'
 if (!$overlay) { throw 'Expected RP Duo gesture strip missing or moved' }
 Invoke-DuoDevice shell mkdir -p $remote
 # A left upward swipe that returns to the edge must not become a right swipe.
