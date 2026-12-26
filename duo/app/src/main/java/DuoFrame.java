@@ -2,19 +2,18 @@ package dev.retrocitizen.duo;
 
 import android.content.Context;
 import android.graphics.*;
+import com.screencap.assistant.DisplayUtil;
+import com.screencap.assistant.ScreenProfile;
 
 final class DuoFrame {
     private static final String SETTINGS="capture";
     private static final String KEY="duo_frame";
     private static final String MASK="mask_choice";
     static final String[] MASK_NAMES={"自动匹配设备","RPDLShot · RP Duo","DualCap 自绘 · 黑色","DualCap 自绘 · 灰色","AYN Thor · 白色","AYN Thor · 紫色","AYN Thor · 黑色"};
-    static boolean thor() {
-        return android.os.Build.MODEL.toLowerCase(java.util.Locale.ROOT).contains("thor");
-    }
     static int choice(Context ctx) {
         android.content.SharedPreferences prefs=ctx.getSharedPreferences(SETTINGS,0);
         int value=prefs.getInt(MASK,0);
-        if (!prefs.contains(MASK) && !thor() && !prefs.getBoolean("rpdl_frame",true))
+        if (!prefs.contains(MASK) && DisplayUtil.profile(ctx)==ScreenProfile.DUO && !prefs.getBoolean("rpdl_frame",true))
             return prefs.getBoolean("gray_shell",false) ? 3 : 2;
         return value>=0 && value<MASK_NAMES.length ? value : 0;
     }
@@ -23,7 +22,7 @@ final class DuoFrame {
     }
     static int resolvedChoice(Context ctx) {
         int value=choice(ctx);
-        return value==0 ? (thor() ? 4 : 1) : value;
+        return value==0 ? DisplayUtil.profile(ctx).defaultMask : value;
     }
     static boolean enabled(Context context) {
         return context.getSharedPreferences(SETTINGS,0).getBoolean(KEY,true);
@@ -31,6 +30,7 @@ final class DuoFrame {
     static void enable(Context context,boolean value) {
         context.getSharedPreferences(SETTINGS,0).edit().putBoolean(KEY,value).apply();
     }
+    private ScreenProfile previewProfile;
     private final Canvas c;
     private final boolean gray;
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -47,6 +47,7 @@ final class DuoFrame {
         Canvas canvas=new Canvas(out);
         canvas.scale((float)out.getWidth()/width,(float)out.getHeight()/height);
         DuoFrame frame=new DuoFrame(canvas,selected==3);
+        if (preview) frame.previewProfile=DisplayUtil.profile(ctx);
         if (selected==2 || selected==3) {
             canvas.scale(3,3);
             frame.body();
@@ -221,9 +222,22 @@ final class DuoFrame {
     }
 
     private void screen(Bitmap image,int x,int y,int width,int height) {
-        solid(image==null ? (y<500 ? 0xff26577c : 0xff287365) : Color.BLACK);
+        solid(Color.BLACK);
         c.drawRect(x,y,x+width,y+height,p);
-        if (image==null) return;
+        if (image==null) {
+            ScreenProfile profile=previewProfile;
+            int w=y<500 ? 1920 : profile.width;
+            int h=y<500 ? 1080 : profile.height;
+            float fit=Math.min((float)width/w,(float)height/h);
+            float left=x+(width-w*fit)/2,top=y+(height-h*fit)/2;
+            solid(y<500 ? 0xff26577c : 0xff287365);
+            c.drawRect(left,top,left+w*fit,top+h*fit,p);
+            solid(Color.WHITE);
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setTextSize(Math.min(width/8f,height/5f));
+            c.drawText(w+" × "+h,x+width/2f,y+height/2f+p.getTextSize()/3,p);
+            return;
+        }
         float scale=Math.min((float)width/image.getWidth(),(float)height/image.getHeight());
         float dx=(width-image.getWidth()*scale)/2,dy=(height-image.getHeight()*scale)/2;
         c.drawBitmap(image,null,new RectF(x+dx,y+dy,x+width-dx,y+height-dy),p);

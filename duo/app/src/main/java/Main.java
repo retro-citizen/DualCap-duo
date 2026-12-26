@@ -31,7 +31,7 @@ public class Main extends Activity {
         int pad = getResources().getDisplayMetrics().widthPixels / 12;
         panel.setPadding(pad,36,pad,36);
         scroll.addView(panel);
-        panel.addView(label(DuoFrame.thor() ? "AYN  /  THOR" : "RETROID  /  POCKET DUO",14,0xff6ce3be));
+        panel.addView(label(DisplayUtil.profile(this)==com.screencap.assistant.ScreenProfile.THOR ? "AYN  /  THOR" : "RETROID  /  POCKET DUO",14,0xff6ce3be));
         panel.addView(label("DualCap Duo",32,0xffffffff));
         panel.addView(status = label("",16,0xff6ce3be));
         panel.addView(label("从副屏底边上滑，左区截主屏，中区截双屏，右区截副屏。出现图标后松手，滑回底边取消。",17,0xffdde6ee));
